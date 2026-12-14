@@ -1,0 +1,63 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Bảng quản trị</title>
+<style>*{box-sizing:border-box}body{margin:0;font:14px/1.6 -apple-system,"Segoe UI",Roboto,sans-serif;background:#f0f0f1;color:#2c3338}
+input,select,textarea,button{font:inherit;padding:7px 10px;border:1px solid #8c8f94;border-radius:4px;background:#fff;max-width:100%}
+button{color:#2271b1;border-color:#2271b1;cursor:pointer}.primary{background:#2271b1;color:#fff}.link{border:0;background:none;padding:0 4px}.del{color:#b32d2e}
+#top{background:#1d2327;color:#fff;padding:8px 14px;display:flex;justify-content:space-between}#top a{color:#fff}
+#wrap{display:flex;min-height:100vh}nav{background:#1d2327;width:180px;flex:none}nav button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;color:#f0f0f1;padding:10px 14px}nav button.on{background:#2271b1}
+main{flex:1;padding:16px;min-width:0}h1{font-weight:400;font-size:23px;margin:0 0 12px}
+.box{background:#fff;border:1px solid #c3c4c7;padding:14px;margin-bottom:14px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #c3c4c7}td,th{padding:9px;text-align:left;border-bottom:1px solid #eee;vertical-align:top}tr:nth-child(even){background:#f6f7f7}
+#editor{display:grid;grid-template-columns:1fr 240px;gap:14px}#editor input,#editor textarea,#editor select{width:100%;margin-bottom:8px}textarea{min-height:320px}
+#login{max-width:320px;margin:12vh auto}#login input,#login button{width:100%;margin-top:8px}
+@media(max-width:700px){#wrap{display:block}nav{width:auto;display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}#editor{display:block}}</style></head><body>
+<form id="login" class="box"><h1>Đăng nhập quản trị</h1><input id="pw" type="password" placeholder="Mật khẩu" aria-label="Mật khẩu" required><button class="primary">Đăng nhập</button><p id="err" role="alert"></p></form>
+<div id="app" hidden><div id="top"><a href="/" target="_blank">🏠 Xem trang</a><button class="link" id="out" style="color:#fff">Đăng xuất</button></div><div id="wrap"><nav></nav><main></main></div></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let key=sessionStorage.getItem('k')||'',view='home',filter='all',term='',edit=null,D={posts:[],leads:[],scores:[]},note='';
+async function call(p,method='GET',body){const r=await fetch('/api/'+p,{method,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:body&&JSON.stringify(body)}),d=await r.json().catch(()=>null);if(!r.ok||!d)throw new Error(d?.error||'Lỗi máy chủ');return d}
+async function load(){D.leads=await call('leads');D.posts=await call('posts');D.scores=await call('scores')}
+async function start(){try{await load();sessionStorage.setItem('k',key);$('#login').hidden=true;$('#app').hidden=false;draw()}catch(e){$('#err').textContent=e.message}}
+const NAV={home:'📊 Bảng tin',posts:'📌 Bài viết',new:'➕ Viết bài mới',seo:'🔍 SEO trang chủ',leads:'👥 Đăng ký học',scores:'🏆 Bảng điểm'};
+const FIELDS=[['seo_title','Tiêu đề SEO'],['seo_desc','Mô tả'],['keywords','Từ khoá (cách nhau bằng dấu phẩy)'],['hashtags','Hashtags (ví dụ #tienganh #bienhoa)'],['slug','Đường dẫn (để trống sẽ tự tạo)']];
+const seoBox=(p,f=FIELDS)=>`<div class="box"><strong>🔍 SEO</strong>${f.map(([k,l])=>`<p>${l}<br><input id="${k}" value="${esc(p[k])}" style="width:100%"></p>`).join('')}<div id="prev"></div></div>`;
+const seo=()=>Object.fromEntries(FIELDS.map(([k])=>[k,$('#'+k)?.value||'']));
+function preview(){if(!$('#seo_title'))return;const s=seo(),t=s.seo_title||$('#title')?.value||'',d=s.seo_desc,k=s.keywords.split(',')[0].trim().toLowerCase(),ok=(c,m)=>`<div>${c?'✅':'⚠️'} ${m}</div>`;
+ $('#prev').innerHTML=`<p style="color:#1a0dab;font-size:18px;margin:0">${esc(t)||'Tiêu đề'}</p><p>${esc(d)||'Mô tả'}</p>`+ok(t.length>=30&&t.length<=60,`Tiêu đề ${t.length} ký tự (nên 30–60)`)+ok(d.length>=120&&d.length<=160,`Mô tả ${d.length} ký tự (nên 120–160)`)+ok(k&&t.toLowerCase().includes(k),'Từ khoá đầu tiên có trong tiêu đề')+ok(k&&d.toLowerCase().includes(k),'Từ khoá đầu tiên có trong mô tả')}
+const date=t=>new Date(t).toLocaleDateString('vi-VN'),btn=(a,l,id='',c='link')=>`<button type="button" class="${c}" data-a="${a}" data-id="${id}">${l}</button>`;
+const table=(head,rows)=>`<div class="scroll"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.join('')||'<tr><td colspan="9">Chưa có dữ liệu.</td></tr>'}</table></div>`;
+const STATUS={all:'Tất cả',publish:'Đã đăng',draft:'Bản nháp',trash:'Thùng rác'};
+const match=(p,f)=>f==='all'?!['trash','home'].includes(p.status):p.status===f;
+function draw(){$('nav').innerHTML=Object.entries(NAV).map(([k,l])=>btn('nav',l,k,view===k?'on':'')).join('');let h=`<h1>${NAV[view].slice(3)}</h1>${note?`<div class="box" role="status">${esc(note)}</div>`:''}`;note='';
+ if(view==='home')h+=`<div class="box">${D.posts.filter(p=>p.status==='publish').length} bài đã đăng, ${D.leads.length} lượt đăng ký, ${D.scores.length} điểm số.</div>${btn('nav','Viết bài mới','new','primary')}`;
+ if(view==='posts'){const rows=D.posts.filter(p=>match(p,filter)&&p.title.toLowerCase().includes(term));
+  h+=`<p>${Object.entries(STATUS).map(([k,l])=>btn('filter',`${l} (${D.posts.filter(p=>match(p,k)).length})`,k)).join('|')}</p><p><input id="q" placeholder="Tìm bài viết" value="${esc(term)}"> ${btn('search','Tìm','','')} ${filter==='trash'?btn('bulk','Khôi phục mục đã chọn','draft',''):btn('bulk','Bỏ mục đã chọn vào thùng rác','trash','')}</p>`+
+  table(['','Tiêu đề','Chuyên mục','Ngày'],rows.map(p=>`<tr><td><input type="checkbox" value="${p.id}" aria-label="Chọn"></td><td><strong>${esc(p.title)}</strong>${p.status==='draft'?' — Bản nháp':''}<br>${p.status==='trash'?btn('set:draft','Khôi phục',p.id)+btn('purge','Xoá vĩnh viễn',p.id,'link del'):btn('edit','Sửa',p.id)+btn('set:trash','Thùng rác',p.id,'link del')}</td><td>${esc(p.category)||'—'}</td><td>${date(p.created)}</td></tr>`))}
+ if(view==='new'){const p=edit||{};h+=`<div id="editor"><div><input id="title" placeholder="Thêm tiêu đề" value="${esc(p.title)}"><textarea id="content" placeholder="Mỗi dòng một câu: English = Tiếng Việt (dòng không có dấu = sẽ là đoạn văn)">${esc(p.content)}</textarea>${seoBox(p)}</div>
+  <div><div class="box"><strong>Đăng</strong><p>Trạng thái: ${STATUS[p.status]||'Mới'}</p>${btn('save','Lưu nháp','draft','')} ${btn('save',p.status==='publish'?'Cập nhật':'Đăng','publish','primary')}</div>
+  <div class="box"><strong>Chuyên mục</strong><input id="cat" list="cats" value="${esc(p.category)}"><datalist id="cats">${[...new Set(D.posts.map(x=>x.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div></div></div>`}
+ if(view==='seo')h+=seoBox(D.posts.find(p=>p.status==='home')||{},FIELDS.slice(0,4))+btn('home','Lưu SEO trang chủ','','primary');
+ if(view==='leads')h+=`<p>${btn('csv','Xuất file CSV','','')}</p>`+table(['Họ tên','Điện thoại','Ghi chú','Ngày',''],D.leads.map(x=>`<tr><td>${esc(x.name)}</td><td><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></td><td>${esc(x.note)}</td><td>${date(x.created)}</td><td>${btn('del:leads','Xoá',x.id,'link del')}</td></tr>`));
+ if(view==='scores')h+=table(['Biệt danh','Điểm','Ngày',''],D.scores.map(x=>`<tr><td>${esc(x.name)}</td><td>${+x.score}</td><td>${date(x.created)}</td><td>${btn('del:scores','Xoá',x.id,'link del')}</td></tr>`));
+ $('main').innerHTML=h;preview()}
+function csv(){const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[['Họ tên','Điện thoại','Ghi chú','Ngày'],...D.leads.map(x=>[x.name,x.phone,x.note,date(x.created)])].map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv'}));a.download='dang-ky-hoc.csv';a.click()}
+const setStatus=(id,s)=>{const p=D.posts.find(x=>x.id==id);return call('posts/'+id,'PUT',{...p,status:s})};
+$('#app').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const[a,x]=b.dataset.a.split(':'),id=b.dataset.id;
+ try{
+  if(a==='nav'){view=id;edit=null}else if(a==='filter')filter=id;else if(a==='search')term=$('#q').value.trim().toLowerCase();
+  else if(a==='edit'){edit=D.posts.find(p=>p.id==id);view='new'}else if(a==='csv')return csv();
+  else{
+   if(a==='set')await setStatus(id,x);
+   if(a==='bulk')for(const c of document.querySelectorAll('main input:checked'))await setStatus(c.value,id);
+   if(a==='purge'||a==='del'){if(!confirm('Xoá vĩnh viễn mục này?'))return;await call((x||'posts')+'/'+id,'DELETE')}
+   if(a==='save'){const p={title:$('#title').value,content:$('#content').value,category:$('#cat').value,status:id,...seo()};
+    await call(edit?'posts/'+edit.id:'posts',edit?'PUT':'POST',p);note=id==='publish'?'Đã đăng bài.':'Đã lưu bản nháp.';view='posts';filter='all';term='';edit=null}
+   if(a==='home'){const p=D.posts.find(p=>p.status==='home'),v=seo();await call(p?'posts/'+p.id:'posts',p?'PUT':'POST',{...v,title:v.seo_title||'Trang chủ',status:'home'});note='Đã lưu SEO trang chủ.'}
+   await load()}
+  draw()}catch(err){alert(err.message)}};
+$('#app').oninput=preview;
+$('#login').onsubmit=e=>{e.preventDefault();key=$('#pw').value;start()};
+$('#out').onclick=()=>{sessionStorage.clear();location.reload()};
+if(key)start();
+</script></body></html>
