@@ -1,4 +1,4 @@
-# Tiếng Anh công sở (bản động) — https://tienganhcongso.pages.dev
+# Tiếng Anh công sở (bản động) — https://tienganhgiaotiepcongso.pages.dev
 GitHub lưu mã nguồn, Cloudflare Pages chạy trang. GitHub Pages không chạy được phần động.
 
 ## 1. Tải lên GitHub
