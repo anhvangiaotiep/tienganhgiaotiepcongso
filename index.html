@@ -53,6 +53,29 @@ iframe{display:block;width:100%;height:340px;border:2px solid var(--line);border
 @media(prefers-reduced-motion:reduce){.fab a{animation:none}}
 body{padding-bottom:150px}
 form input{display:block;width:100%;font:inherit;padding:10px;margin:6px 0;border:1px solid var(--line);border-radius:8px;background:#fff;color:#3a2500}form input.hp{position:absolute;left:-9999px}
+
+/* ===== GIAO DIỆN MỞ RỘNG TOÀN MÀN HÌNH ===== */
+header, #app, .seo, footer {
+  width: calc(100% - 32px);
+  max-width: none;
+  margin-left: auto;
+  margin-right: auto;
+}
+main#app { padding: 22px; }
+.banner {
+  width: calc(100% - 32px);
+  max-width: none;
+  margin-left: auto;
+  margin-right: auto;
+}
+.grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+}
+@media (max-width: 640px) {
+  header, #app, .seo, footer, .banner { width: calc(100% - 16px); }
+  main#app { padding: 14px; }
+}
 </style></head><body>
 <img width="1402" height="1122" class="banner" src="banner.jpg" alt="Khóa học tiếng Anh giao tiếp dành cho người đi làm. Hotline 0903 774 745, Thầy Trần">
 <header><h1>Bách khoa tiếng Anh cho người đi làm</h1><p>Bấm để chọn nội dung. Bấm “Nghe” để nghe phát âm.</p><nav class="row tabs" id="tabs"></nav></header>
